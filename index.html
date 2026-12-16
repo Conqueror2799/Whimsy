@@ -1,8 +1,15 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Heyoo Whimsy</title>
-<style>html,body{margin:0;height:100%;background:#060509;overflow:hidden}canvas{display:block}#gl{width:100vw;height:100vh;touch-action:none}
-@font-face{font-family:'IowanQ';font-style:italic;src:local('Iowan Old Style Italic'),local('IowanOldStyle-Italic'),local('Georgia Italic'),local('Times New Roman Italic')}
-#i{position:fixed;left:20px;bottom:16px;font:13px system-ui,sans-serif;color:#8E879A}</style></head><body>
-<canvas id="gl"></canvas><div id="i">drag to spin · scroll or pinch to zoom · by Aman Panchal</div>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Heyoo Whimsy</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060509">
+<style>html,body{margin:0;height:100%;background:#060509;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+canvas{display:block}#gl{position:fixed;left:0;top:0;width:100vw;height:100vh;touch-action:none}
+@font-face{font-family:'IowanQ';font-style:italic;src:local('Iowan Old Style Italic'),local('IowanOldStyle-Italic'),local('Georgia Italic'),local('Georgia-Italic'),local('Times New Roman Italic'),local('TimesNewRomanPS-ItalicMT'),local('Noto Serif Italic'),local('NotoSerif-Italic'),local('DejaVu Serif Italic'),local('DejaVuSerif-Italic')}
+#i{position:fixed;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));font:13px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#8E879A;pointer-events:none;text-shadow:0 0 6px #060509,0 0 12px #060509,0 0 18px #060509}
+#i .t{display:none}
+@media (hover:none) and (pointer:coarse){#i .m{display:none}#i .t{display:inline}}
+@media (max-width:600px){#i{font-size:12px;text-align:center}#i .by{display:block}#i .dot{display:none}}
+#msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(86vw,420px);font:15px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#C9C2D6;text-align:center;display:none}</style></head><body>
+<canvas id="gl"></canvas><div id="i"><span class="m">drag to spin · scroll or pinch to zoom</span><span class="t">drag to spin · pinch to zoom</span><span class="dot"> · </span><span class="by">by Aman Panchal</span></div><div id="msg">Sorry, the globe couldn't start on this device. Please try the latest Chrome or Safari, and make sure hardware acceleration is turned on.</div>
 <script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
  * @license
@@ -15,16 +22,19 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 // ep57 "I love you" globe. Every phrase: Wiktionary (research/LANGUAGES.md). Countries: Natural Earth 1:10m, India point of view.
 // Everything on screen is a pure function of t (draw(t)); counters show the real number of words placed.
 (async function(){
-await document.fonts.load('italic 64px IowanQ');await document.fonts.ready;
+// the italic face only exists where one of the local() fonts is installed; elsewhere load() rejects, so fall back to the browser's serif instead of stopping
+try{await document.fonts.load('italic 64px IowanQ');}catch(e){}
+try{await document.fonts.ready;}catch(e){}
 var DUR=25, FL=1.15, VW=innerWidth, VH=innerHeight;
 function rnd(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 var R=rnd(7);
 var LN=Object.keys(LANGS), LI={}; LN.forEach(function(k,i){LI[k]=i;});
-// ---- atlas: one phrase per 1024x96 slot
-var AW=2048,SH=96,COLS=2,ROWS=Math.ceil(LN.length/COLS),AH=ROWS*SH;
+// ---- atlas: one phrase per 864x80 slot, 4 per row, so the whole atlas (3456x3840) stays under phone canvas and GPU texture limits
+// (font, padding and max width are the old 1024x96 slot's scaled by 5/6, so word proportions and the layout are unchanged)
+var SW=864,SH=80,COLS=4,FS=64*5/6,PAD=8*5/6,MAXW=1000*5/6,AW=SW*COLS,ROWS=Math.ceil(LN.length/COLS),AH=ROWS*SH;
 var cv=document.createElement('canvas');cv.width=AW;cv.height=AH;var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.textBaseline='middle';var WID=[];
-LN.forEach(function(l,i){var c=i%COLS,r=(i/COLS)|0,p=LANGS[l];cx.font='italic 64px IowanQ,serif';
-  var w=cx.measureText(p).width;if(w>1000){cx.font='italic '+(64*1000/w).toFixed(2)+'px IowanQ,serif';w=cx.measureText(p).width;}w=Math.min(1000,w);cx.save();cx.beginPath();cx.rect(c*1024,r*SH,1024,SH);cx.clip();cx.fillText(p,c*1024+8,r*SH+SH/2);cx.restore();WID.push(w+16);});
+LN.forEach(function(l,i){var c=i%COLS,r=(i/COLS)|0,p=LANGS[l];cx.font='italic '+FS.toFixed(2)+'px IowanQ,serif';
+  var w=cx.measureText(p).width;if(w>MAXW){cx.font='italic '+(FS*MAXW/w).toFixed(2)+'px IowanQ,serif';w=cx.measureText(p).width;}w=Math.min(MAXW,w);cx.save();cx.beginPath();cx.rect(c*SW,r*SH,SW,SH);cx.clip();cx.fillText(p,c*SW+PAD,r*SH+SH/2);cx.restore();WID.push(w+2*PAD);});
 var tex=new THREE.CanvasTexture(cv);tex.anisotropy=8;tex.minFilter=THREE.LinearMipmapLinearFilter;
 // ---- country index map
 var CM=new Uint8Array(CW*CH);(function(){var r=atob(CRLE),k=0;for(var i=0;i<r.length;i+=2){var v=r.charCodeAt(i),n=r.charCodeAt(i+1);CM.fill(v,k,k+n);k+=n;}})();
@@ -50,7 +60,7 @@ ORD.forEach(function(k,n){var a,b;if(n<SLOW){a=T0+n*(TS-T0)/SLOW;b=a+(TS-T0)/SLO
 function revealT(k){return LS[k]+R()*Math.max(.7,Math.min(1.8,(LE[k]-LS[k])*2.2));}
 var LANDT=[];
 // ---- three.js scene
-var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,preserveDrawingBuffer:true});
+var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true});
 renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(VW,VH);renderer.setClearColor(0x060509,1);
 var scene=new THREE.Scene();var cam=new THREE.PerspectiveCamera(30,VW/VH,.005,80);
 var globe=new THREE.Group();scene.add(globe);
@@ -66,7 +76,7 @@ function makeMesh(items,sizeH){var n=items.length,g=new THREE.PlaneGeometry(1,1)
   var m=new THREE.InstancedMesh(g,mat,n),uvs=new Float32Array(n*4),cols=new Float32Array(n*3),ts=new Float32Array(n),o=new THREE.Object3D();
   items.forEach(function(it,i){var p=new THREE.Vector3(Math.cos(it.lat)*Math.sin(it.lon),Math.sin(it.lat),Math.cos(it.lat)*Math.cos(it.lon)).multiplyScalar(it.r);
     o.position.copy(p);o.up.set(0,1,0);o.lookAt(p.clone().multiplyScalar(2));o.scale.set(it.w,sizeH*(it.s||1),1);o.updateMatrix();m.setMatrixAt(i,o.matrix);
-    var k=it.k,c=k%COLS,rr=(k/COLS)|0;uvs.set([c*1024/AW,1-(rr*SH+SH)/AH,(c*1024+WID[k])/AW,1-rr*SH/AH],i*4);cols.set(it.c,i*3);ts[i]=revealT(k);TIMES.push(ts[i]+FL*.6);});
+    var k=it.k,c=k%COLS,rr=(k/COLS)|0;uvs.set([c*SW/AW,1-(rr*SH+SH)/AH,(c*SW+WID[k])/AW,1-rr*SH/AH],i*4);cols.set(it.c,i*3);ts[i]=revealT(k);TIMES.push(ts[i]+FL*.6);});
   g.setAttribute('aUv',new THREE.InstancedBufferAttribute(uvs,4));g.setAttribute('aCol',new THREE.InstancedBufferAttribute(cols,3));g.setAttribute('aT',new THREE.InstancedBufferAttribute(ts,1));
   m.frustumCulled=false;globe.add(m);MESHES.push(m);return m;}
 makeMesh(LAND,H);makeMesh(SEA,H*.9);TIMES.sort(function(a,b){return a-b;});
@@ -117,8 +127,8 @@ cvs.addEventListener('pointermove',function(e){var p=ptr[e.pointerId];if(!p)retu
   var k=.22*Math.min(1,ex.d);ex.lon-=(e.clientX-p.x)*k;ex.lat=Math.max(-75,Math.min(80,ex.lat+(e.clientY-p.y)*k));p.x=e.clientX;p.y=e.clientY;});
 cvs.addEventListener('wheel',function(e){e.preventDefault();goFree();ex.d=Math.max(.12,Math.min(6,ex.d*Math.exp(e.deltaY*.0015)));},{passive:false});
 function fit(){VW=innerWidth;VH=innerHeight;renderer.setSize(VW,VH);cam.aspect=VW/VH;cam.fov=VW<VH?2*Math.atan(Math.tan(15*DEG)/cam.aspect)/DEG:30;cam.updateProjectionMatrix();}
-fit();addEventListener('resize',fit);
+fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,300);});
 function frame(now){var t=(now-t0)/1000;draw(free?Math.max(t,DUR+5):t);requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
-})();
+})().catch(function(e){console.error(e);document.getElementById('msg').style.display='block';document.getElementById('i').style.display='none';});
 </script></body></html>
