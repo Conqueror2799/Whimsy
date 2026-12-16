@@ -8,8 +8,28 @@ canvas{display:block}#gl{position:fixed;left:0;top:0;width:100vw;height:100vh;to
 #i .t{display:none}
 @media (hover:none) and (pointer:coarse){#i .m{display:none}#i .t{display:inline}}
 @media (max-width:600px){#i{font-size:12px;text-align:center}#i .by{display:block}#i .dot{display:none}}
+#snd{position:fixed;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));width:40px;height:40px;padding:0;border-radius:50%;border:1px solid rgba(255,150,185,.35);background:rgba(6,5,9,.55);color:#E9A5C0;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:manipulation}
+#snd:focus-visible{outline:2px solid #E9A5C0;outline-offset:3px}
+#snd svg{width:20px;height:20px}#snd .off{display:none}#snd.muted .on{display:none}#snd.muted .off{display:block}
+#snd.waiting{animation:snd 1.8s ease-in-out infinite}@keyframes snd{0%,100%{box-shadow:0 0 0 0 rgba(233,165,192,.45)}50%{box-shadow:0 0 0 9px rgba(233,165,192,0)}}
+@media (prefers-reduced-motion:reduce){#snd.waiting{animation:none}}
 #msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(86vw,420px);font:15px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#C9C2D6;text-align:center;display:none}</style></head><body>
-<canvas id="gl"></canvas><div id="i"><span class="m">drag to spin · scroll or pinch to zoom</span><span class="t">drag to spin · pinch to zoom</span><span class="dot"> · </span><span class="by">by Aman Panchal</span></div><div id="msg">Sorry, the globe couldn't start on this device. Please try the latest Chrome or Safari, and make sure hardware acceleration is turned on.</div>
+<canvas id="gl"></canvas><div id="i"><span class="m">drag to spin · scroll or pinch to zoom</span><span class="t">drag to spin · pinch to zoom</span><span class="dot"> · </span><span class="by">by Aman Panchal</span></div><audio id="song" src="te-amo.mp3" loop preload="auto" playsinline></audio>
+<button id="snd" type="button" class="muted" aria-label="Play music" title="Play music"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>
+<script>
+// background song: try to start right away; browsers that block sound until the visitor interacts start it on the first tap, click or key
+(function(){var a=document.getElementById('song'),b=document.getElementById('snd'),want=true,EV=['pointerup','touchend','click','keydown','mousedown'];
+a.volume=.8;
+function upd(){var on=!a.paused;b.classList.toggle('muted',!on);b.classList.toggle('waiting',!on&&want);b.setAttribute('aria-label',on?'Mute music':'Play music');b.title=on?'Mute music':'Play music';}
+function play(){var p=a.play();if(p&&p.catch)p.catch(function(){upd();});}
+function unlock(e){if(b.contains(e.target))return;if(want&&a.paused)play();}
+EV.forEach(function(n){addEventListener(n,unlock,true);});
+a.addEventListener('play',upd);a.addEventListener('pause',upd);
+b.addEventListener('click',function(){if(a.paused){want=true;play();}else{want=false;a.pause();}upd();});
+document.addEventListener('visibilitychange',function(){if(document.hidden)a.pause();else if(want)play();});
+upd();play();})();
+</script>
+<div id="msg">Sorry, the globe couldn't start on this device. Please try the latest Chrome or Safari, and make sure hardware acceleration is turned on.</div>
 <script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
  * @license
